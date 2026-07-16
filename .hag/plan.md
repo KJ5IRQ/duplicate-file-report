@@ -54,3 +54,8 @@ python3 -m unittest discover -s tests -v
 python3 -m pip wheel --no-deps --wheel-dir /tmp/duplicate-file-report-dist .
 git status --short
 ```
+
+## [x] 4. Protect the hash open against path-replacement races (completed)
+
+- Open candidate files by descriptor with `O_NOFOLLOW` where available, compare file identity before opening and after hashing, and report a replacement as an incomplete scan.
+- Cover replacement by a symlink between discovery and opening, then rerun tests and wheel build.

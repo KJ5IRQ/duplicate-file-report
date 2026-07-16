@@ -59,22 +59,39 @@ def candidate_groups(files: Iterable[tuple[Path, int]]) -> list[list[Path]]:
     return [paths for paths in by_size.values() if len(paths) > 1]
 
 
+def _same_file(left: os.stat_result, right: os.stat_result) -> bool:
+    fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+    return all(getattr(left, field) == getattr(right, field) for field in fields)
+
+
 def hash_file(path: Path) -> tuple[str | None, str | None]:
-    """Hash a stable, regular file in bounded-size chunks."""
+    """Hash a stable, regular non-symlink file in bounded-size chunks."""
+    descriptor: int | None = None
     try:
         before = path.stat(follow_symlinks=False)
         if not stat.S_ISREG(before.st_mode):
             return None, f"cannot hash {path}: no longer a regular file"
+
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(path, flags)
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode) or not _same_file(before, opened):
+            return None, f"cannot hash {path}: file changed before reading"
+
         digest = hashlib.sha256()
-        with path.open("rb") as handle:
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
             while chunk := handle.read(CHUNK_SIZE):
                 digest.update(chunk)
         after = path.stat(follow_symlinks=False)
     except OSError as exc:
         return None, _error(path, "cannot read", exc)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
 
-    stable_fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns")
-    if any(getattr(before, field) != getattr(after, field) for field in stable_fields):
+    if not _same_file(before, after):
         return None, f"cannot hash {path}: file changed while reading"
     return digest.hexdigest(), None
 

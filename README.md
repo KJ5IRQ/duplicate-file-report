@@ -42,7 +42,7 @@ Paths and duplicate groups are sorted deterministically. When no duplicates exis
 
 The scanner first groups files by byte size. It calculates SHA-256 only for sizes shared by at least two regular files, and reads candidate files in fixed-size chunks rather than loading them wholly into memory.
 
-Symlinks are skipped, including symlinked directories. Every directory named exactly `.git` is skipped; directories merely containing `.git` in their name are still scanned. If a root is invalid, a file cannot be read, or a file changes while it is hashed, the command writes a concise error to standard error and returns `2` rather than silently producing an incomplete result.
+Symlinks are skipped, including symlinked directories. Every directory named exactly `.git` is skipped; directories merely containing `.git` in their name are still scanned. Candidate files are opened without following a symlink where the platform supports it, and their identity is checked before and after hashing. If a root is invalid, a file cannot be read, is replaced, or changes while it is hashed, the command writes a concise error to standard error and returns `2` rather than silently producing an incomplete result.
 
 | Exit code | Meaning |
 | --- | --- |

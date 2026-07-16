@@ -101,6 +101,23 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertEqual((status, stdout), (2, ""))
         self.assertIn("cannot scan", stderr)
 
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "O_NOFOLLOW unavailable")
+    def test_file_replaced_by_symlink_before_open_is_an_error(self):
+        candidate = self.write("candidate", b"safe")
+        target = self.write("target", b"other")
+        original_open = report.os.open
+
+        def replace_then_open(path, flags):
+            if Path(path) == candidate:
+                candidate.unlink()
+                os.symlink(target, candidate)
+            return original_open(path, flags)
+
+        with mock.patch.object(report.os, "open", side_effect=replace_then_open):
+            digest, error = report.hash_file(candidate)
+        self.assertIsNone(digest)
+        self.assertIn("cannot read", error)
+
     def test_unique_sizes_are_not_hashed(self):
         self.write("one", b"1")
         self.write("two", b"22")
