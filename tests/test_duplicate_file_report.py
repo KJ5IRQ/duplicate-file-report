@@ -54,6 +54,13 @@ class DuplicateFileReportTests(unittest.TestCase):
             f"{empty_hash}\n  {self.root / 'empty-a'}\n  {self.root / 'empty-b'}\n",
         )
 
+    def test_json_no_duplicates_is_an_empty_object(self):
+        self.write("one", b"first")
+        self.write("two", b"second")
+        status, stdout, stderr = self.invoke("--format", "json")
+        self.assertEqual((status, stderr), (0, ""))
+        self.assertEqual(json.loads(stdout), {"duplicates": []})
+
     def test_multiple_groups_and_json_are_deterministic(self):
         self.write("b-2", b"bravo")
         self.write("b-1", b"bravo")
@@ -126,6 +133,18 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertEqual((status, stdout), (2, ""))
         self.assertIn("cannot scan", stderr)
 
+    def test_stat_failure_is_reported_and_returns_two(self):
+        entry = mock.Mock()
+        entry.name = "unstatable"
+        entry.stat.side_effect = PermissionError("denied")
+        scanner = mock.MagicMock()
+        scanner.__enter__.return_value = iter([entry])
+        with mock.patch.object(report.os, "scandir", return_value=scanner):
+            status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stdout), (2, ""))
+        self.assertIn("cannot stat", stderr)
+        self.assertIn("unstatable", stderr)
+
     @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "O_NOFOLLOW unavailable")
     def test_file_replaced_by_symlink_before_open_is_an_error(self):
         candidate = self.write("candidate", b"safe")
@@ -151,12 +170,13 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertEqual((status, stdout, stderr), (0, "", ""))
         hasher.assert_not_called()
 
-    def test_exit_status_two_wins_over_duplicate_result(self):
+    def test_scan_errors_leave_json_output_parseable(self):
         self.write("one", b"same")
         self.write("two", b"same")
         with mock.patch.object(report, "hash_file", return_value=(None, "cannot read broken: denied")):
-            status, stdout, stderr = self.invoke()
-        self.assertEqual((status, stdout), (2, ""))
+            status, stdout, stderr = self.invoke("--format", "json")
+        self.assertEqual(status, 2)
+        self.assertEqual(json.loads(stdout), {"duplicates": []})
         self.assertIn("cannot read broken", stderr)
 
 

@@ -74,3 +74,8 @@ git status --short
 
 - Extend the package smoke test to create a duplicate fixture and assert both installed text and JSON commands report it and return `1`.
 - Re-run the same installed-command fixture check locally.
+
+## [x] 8. Close output and failure-contract test gaps (completed)
+
+- Assert the documented empty JSON object, ensure JSON remains parseable when a scan error returns `2`, and simulate a per-entry stat failure.
+- Re-run the complete unittest suite and wheel build.
