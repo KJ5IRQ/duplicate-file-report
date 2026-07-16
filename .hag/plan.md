@@ -84,3 +84,8 @@ git status --short
 
 - Convert filesystem paths to a deterministic UTF-8/backslash-escaped display form before reporting them, including error paths.
 - Cover byte filenames and verify the installed command emits safe bytes rather than a Unicode traceback.
+
+## [x] 10. Restrict CI token permissions (completed)
+
+- Explicitly limit the GitHub Actions token to repository read access; the workflow only checks out code and runs local tests.
+- Re-run the local test and installed-command smoke checks after editing the workflow.
