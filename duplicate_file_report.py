@@ -29,10 +29,21 @@ def discover_files(root: Path) -> tuple[list[tuple[Path, int]], list[str]]:
 
     while pending:
         directory = pending.pop()
+        descriptor: int | None = None
         try:
-            with os.scandir(directory) as entries:
+            flags = os.O_RDONLY
+            if hasattr(os, "O_DIRECTORY"):
+                flags |= os.O_DIRECTORY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            descriptor = os.open(directory, flags)
+            if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                errors.append(f"cannot scan {directory}: no longer a directory")
+                continue
+
+            with os.scandir(descriptor) as entries:
                 for entry in entries:
-                    path = Path(entry.path)
+                    path = directory / entry.name
                     try:
                         info = entry.stat(follow_symlinks=False)
                     except OSError as exc:
@@ -47,6 +58,9 @@ def discover_files(root: Path) -> tuple[list[tuple[Path, int]], list[str]]:
                         files.append((path, info.st_size))
         except OSError as exc:
             errors.append(_error(directory, "cannot scan", exc))
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
 
     return files, errors
 

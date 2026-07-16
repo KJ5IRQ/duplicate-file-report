@@ -86,6 +86,31 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertEqual((status, stderr), (1, ""))
         self.assertNotIn("link", stdout)
 
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW"), "O_NOFOLLOW unavailable")
+    def test_directory_replaced_by_symlink_is_not_traversed(self):
+        directory = self.root / "to-replace"
+        directory.mkdir()
+        with tempfile.TemporaryDirectory() as outside_directory:
+            outside = Path(outside_directory)
+            (outside / "one").write_bytes(b"outside")
+            (outside / "two").write_bytes(b"outside")
+            original_open = report.os.open
+            replaced = False
+
+            def replace_then_open(path, flags):
+                nonlocal replaced
+                if not replaced and Path(path) == directory:
+                    replaced = True
+                    directory.rmdir()
+                    os.symlink(outside, directory)
+                return original_open(path, flags)
+
+            with mock.patch.object(report.os, "open", side_effect=replace_then_open):
+                files, errors = report.discover_files(self.root)
+        self.assertTrue(replaced)
+        self.assertEqual(files, [])
+        self.assertTrue(any("cannot scan" in error and "to-replace" in error for error in errors))
+
     def test_invalid_and_missing_roots_return_two(self):
         file_path = self.write("file", b"x")
         for root in (self.root / "missing", file_path):

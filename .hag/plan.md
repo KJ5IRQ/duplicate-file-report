@@ -59,3 +59,8 @@ git status --short
 
 - Open candidate files by descriptor with `O_NOFOLLOW` where available, compare file identity before opening and after hashing, and report a replacement as an incomplete scan.
 - Cover replacement by a symlink between discovery and opening, then rerun tests and wheel build.
+
+## [x] 5. Protect directory traversal against path-replacement races (completed)
+
+- Open each directory by descriptor with `O_DIRECTORY | O_NOFOLLOW` where available before enumerating it, so a queued directory that becomes a symlink is reported rather than traversed.
+- Cover a directory replaced by a symlink to an outside tree, then rerun tests and wheel build.
