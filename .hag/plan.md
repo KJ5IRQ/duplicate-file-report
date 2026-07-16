@@ -94,3 +94,8 @@ git status --short
 
 - Add a focused hash test whose file wrapper rejects unbounded reads and verifies the configured fixed chunk size is used through EOF.
 - Re-run the unittest suite, compile check, and wheel build.
+
+## [x] 12. Verify mutation detection during hashing (completed)
+
+- Add a focused test that modifies an opened file after its first hash read and assert it is rejected as changed rather than emitted as a match.
+- Re-run the unittest suite, compile check, and wheel build.

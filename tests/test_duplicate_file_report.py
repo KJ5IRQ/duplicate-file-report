@@ -174,6 +174,39 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertIsNone(digest)
         self.assertIn("cannot read", error)
 
+    def test_file_changed_during_hash_is_an_error(self):
+        path = self.write("changing", b"original payload")
+        original_fdopen = report.os.fdopen
+        changed = False
+
+        class ChangingReader:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *arguments):
+                self.handle.close()
+                return False
+
+            def read(self, size=-1):
+                nonlocal changed
+                chunk = self.handle.read(size)
+                if chunk and not changed:
+                    changed = True
+                    path.write_bytes(b"changed! payload")
+                return chunk
+
+        def changing_fdopen(descriptor, mode, *, closefd):
+            return ChangingReader(original_fdopen(descriptor, mode, closefd=closefd))
+
+        with mock.patch.object(report.os, "fdopen", side_effect=changing_fdopen), mock.patch.object(report, "CHUNK_SIZE", 1):
+            digest, error = report.hash_file(path)
+        self.assertTrue(changed)
+        self.assertIsNone(digest)
+        self.assertIn("file changed while reading", error)
+
     def test_hash_reads_in_fixed_size_chunks(self):
         path = self.write("large", b"0123456789")
         original_fdopen = report.os.fdopen
