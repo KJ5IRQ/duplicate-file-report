@@ -174,6 +174,38 @@ class DuplicateFileReportTests(unittest.TestCase):
         self.assertIsNone(digest)
         self.assertIn("cannot read", error)
 
+    def test_hash_reads_in_fixed_size_chunks(self):
+        path = self.write("large", b"0123456789")
+        original_fdopen = report.os.fdopen
+        read_sizes = []
+
+        class LimitedReader:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *arguments):
+                self.handle.close()
+                return False
+
+            def read(self, size=-1):
+                read_sizes.append(size)
+                if size < 0 or size > 3:
+                    raise AssertionError(f"unbounded read requested: {size}")
+                return self.handle.read(size)
+
+        def limited_fdopen(descriptor, mode, *, closefd):
+            return LimitedReader(original_fdopen(descriptor, mode, closefd=closefd))
+
+        with mock.patch.object(report.os, "fdopen", side_effect=limited_fdopen), mock.patch.object(report, "CHUNK_SIZE", 3):
+            digest, error = report.hash_file(path)
+        self.assertEqual(digest, hashlib.sha256(b"0123456789").hexdigest())
+        self.assertIsNone(error)
+        self.assertGreater(len(read_sizes), 1)
+        self.assertTrue(all(size == 3 for size in read_sizes))
+
     def test_unique_sizes_are_not_hashed(self):
         self.write("one", b"1")
         self.write("two", b"22")

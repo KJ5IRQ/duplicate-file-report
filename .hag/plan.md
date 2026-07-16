@@ -89,3 +89,8 @@ git status --short
 
 - Explicitly limit the GitHub Actions token to repository read access; the workflow only checks out code and runs local tests.
 - Re-run the local test and installed-command smoke checks after editing the workflow.
+
+## [x] 11. Verify bounded hash reads (completed)
+
+- Add a focused hash test whose file wrapper rejects unbounded reads and verifies the configured fixed chunk size is used through EOF.
+- Re-run the unittest suite, compile check, and wheel build.
