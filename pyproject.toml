@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "duplicate-file-report"
+version = "0.1.0"
+description = "A read-only, SHA-256 duplicate-file finder"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "duplicate-file-report contributors"}]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.scripts]
+duplicate-file-report = "duplicate_file_report:main"
+
+[tool.setuptools]
+py-modules = ["duplicate_file_report"]

@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TextIO
 
+__version__ = "0.1.0"
 CHUNK_SIZE = 1024 * 1024
 
 
@@ -125,6 +126,7 @@ def main(argv: list[str] | None = None, stderr: TextIO | None = None) -> int:
     )
     parser.add_argument("root", nargs="?", default=".", help="directory to scan (default: current directory)")
     parser.add_argument("--format", choices=("text", "json"), default="text", help="report format (default: text)")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
     error_stream = stderr if stderr is not None else sys.stderr
     root = Path(args.root)

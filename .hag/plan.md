@@ -20,7 +20,7 @@ python3 -m unittest discover -s tests -v
 python3 -m py_compile duplicate_file_report.py
 ```
 
-## 2. Package the command and document its contract
+## [x] 2. Package the command and document its contract (completed)
 
 **Files:** `pyproject.toml`, `README.md`, `duplicate_file_report.py`
 
@@ -39,7 +39,7 @@ python3 -m venv /tmp/duplicate-file-report-venv
 
 Then create a temporary fixture containing one duplicate pair, run both text and JSON modes through the installed command, and confirm they report the pair and exit `1`.
 
-## 3. Add automated quality gates
+## [x] 3. Add automated quality gates (completed)
 
 **Files:** `.github/workflows/test.yml`, `.gitignore`
 
