@@ -17,8 +17,13 @@ __version__ = "0.1.0"
 CHUNK_SIZE = 1024 * 1024
 
 
+def display_path(path: Path) -> str:
+    """Return a terminal-safe, deterministic representation of a filesystem path."""
+    return os.fsencode(path).decode("utf-8", errors="backslashreplace")
+
+
 def _error(path: Path, action: str, exc: OSError) -> str:
-    return f"{action} {path}: {exc.strerror or exc}"
+    return f"{action} {display_path(path)}: {exc.strerror or exc}"
 
 
 def discover_files(root: Path) -> tuple[list[tuple[Path, int]], list[str]]:
@@ -38,7 +43,7 @@ def discover_files(root: Path) -> tuple[list[tuple[Path, int]], list[str]]:
                 flags |= os.O_NOFOLLOW
             descriptor = os.open(directory, flags)
             if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
-                errors.append(f"cannot scan {directory}: no longer a directory")
+                errors.append(f"cannot scan {display_path(directory)}: no longer a directory")
                 continue
 
             with os.scandir(descriptor) as entries:
@@ -84,7 +89,7 @@ def hash_file(path: Path) -> tuple[str | None, str | None]:
     try:
         before = path.stat(follow_symlinks=False)
         if not stat.S_ISREG(before.st_mode):
-            return None, f"cannot hash {path}: no longer a regular file"
+            return None, f"cannot hash {display_path(path)}: no longer a regular file"
 
         flags = os.O_RDONLY
         if hasattr(os, "O_NOFOLLOW"):
@@ -92,7 +97,7 @@ def hash_file(path: Path) -> tuple[str | None, str | None]:
         descriptor = os.open(path, flags)
         opened = os.fstat(descriptor)
         if not stat.S_ISREG(opened.st_mode) or not _same_file(before, opened):
-            return None, f"cannot hash {path}: file changed before reading"
+            return None, f"cannot hash {display_path(path)}: file changed before reading"
 
         digest = hashlib.sha256()
         with os.fdopen(descriptor, "rb", closefd=False) as handle:
@@ -106,7 +111,7 @@ def hash_file(path: Path) -> tuple[str | None, str | None]:
             os.close(descriptor)
 
     if not _same_file(before, after):
-        return None, f"cannot hash {path}: file changed while reading"
+        return None, f"cannot hash {display_path(path)}: file changed while reading"
     return digest.hexdigest(), None
 
 
@@ -123,7 +128,7 @@ def find_duplicates(root: Path) -> tuple[list[dict[str, object]], list[str]]:
                 by_digest[digest].append(path)
 
     duplicates = [
-        {"sha256": digest, "paths": sorted(str(path) for path in paths)}
+        {"sha256": digest, "paths": sorted(display_path(path) for path in paths)}
         for digest, paths in by_digest.items()
         if len(paths) > 1
     ]
@@ -146,7 +151,7 @@ def validate_root(root: Path) -> str | None:
     except OSError as exc:
         return _error(root, "cannot access", exc)
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-        return f"invalid root {root}: expected a directory (not a symlink)"
+        return f"invalid root {display_path(root)}: expected a directory (not a symlink)"
     return None
 
 

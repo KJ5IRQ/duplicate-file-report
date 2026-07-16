@@ -79,3 +79,8 @@ git status --short
 
 - Assert the documented empty JSON object, ensure JSON remains parseable when a scan error returns `2`, and simulate a per-entry stat failure.
 - Re-run the complete unittest suite and wheel build.
+
+## [x] 9. Render non-UTF-8 filesystem paths safely (completed)
+
+- Convert filesystem paths to a deterministic UTF-8/backslash-escaped display form before reporting them, including error paths.
+- Cover byte filenames and verify the installed command emits safe bytes rather than a Unicode traceback.

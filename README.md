@@ -36,7 +36,7 @@ JSON output is a deterministic object suitable for scripts:
 {"duplicates": [{"paths": ["/photos/a.jpg", "/photos/archive/a-copy.jpg"], "sha256": "<sha256>"}]}
 ```
 
-Paths and duplicate groups are sorted deterministically. When no duplicates exist, text output is empty and JSON output is `{"duplicates": []}`.
+Paths and duplicate groups are sorted deterministically. Filenames that cannot be represented as UTF-8 are rendered with backslash escapes, so they do not corrupt terminal or JSON output. When no duplicates exist, text output is empty and JSON output is `{"duplicates": []}`.
 
 ## Behavior and exit status
 

@@ -54,6 +54,18 @@ class DuplicateFileReportTests(unittest.TestCase):
             f"{empty_hash}\n  {self.root / 'empty-a'}\n  {self.root / 'empty-b'}\n",
         )
 
+    @unittest.skipUnless(os.name == "posix", "byte filenames require POSIX")
+    def test_non_utf8_filenames_are_rendered_without_surrogates(self):
+        root_bytes = os.fsencode(self.root)
+        for suffix in (b"bad-\xff-a", b"bad-\xff-b"):
+            with open(root_bytes + b"/" + suffix, "wb") as handle:
+                handle.write(b"same")
+        status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stderr), (1, ""))
+        self.assertIn("bad-\\xff-a", stdout)
+        self.assertIn("bad-\\xff-b", stdout)
+        self.assertNotIn("\udcff", stdout)
+
     def test_json_no_duplicates_is_an_empty_object(self):
         self.write("one", b"first")
         self.write("two", b"second")
