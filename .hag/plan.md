@@ -1,5 +1,56 @@
-# Plan
+# Night plan: turn the duplicate-file MVP into a dependable CLI
 
-## 1. Build duplicate-file report MVP — complete
+The repository currently contains a 13-line proof of concept with no tests or usage contract. It reads every file fully into memory, hashes files that cannot possibly match, follows file symlinks, and lets filesystem errors escape as tracebacks. Keep the tool deliberately read-only, but make its results trustworthy and make it installable.
 
-Hash regular files with SHA-256 and report groups with identical bytes; never delete files.
+## 1. Harden and optimize the scanner (highest priority)
+
+**Files:** `duplicate_file_report.py`, `tests/test_duplicate_file_report.py`
+
+- Refactor the one-line implementation into small typed functions for discovery, streaming SHA-256 hashing, duplicate grouping, rendering, and `main()`.
+- Validate that `root` exists and is a directory. Report invalid roots and scan/read failures as concise messages on stderr rather than tracebacks or silently incomplete reports.
+- Explicitly skip symlinks and every `.git` directory. Do not skip unrelated paths merely because their names contain the substring `.git`.
+- Group regular files by byte size first and hash only size groups containing at least two files. Hash in fixed-size chunks so memory use is bounded for large files. Handle files that vanish or change while scanning as errors rather than emitting a potentially false match.
+- Sort duplicate groups and paths deterministically. Preserve the useful exit-code contract: `0` means no duplicates, `1` means duplicates found, and `2` means invalid input or an incomplete scan.
+- Add standard-library `unittest` coverage using temporary directories for: distinct files, duplicate and empty files, multiple duplicate groups, deterministic text and JSON output, nested `.git` exclusion, symlink exclusion, invalid/missing roots, a simulated read/stat failure, and the three exit statuses. Include a focused test proving unique-size files are not hashed.
+
+**Verification:**
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m py_compile duplicate_file_report.py
+```
+
+## 2. Package the command and document its contract
+
+**Files:** `pyproject.toml`, `README.md`, `duplicate_file_report.py`
+
+- Add minimal PEP 621 packaging with a `duplicate-file-report` console entry point; keep the project dependency-free and compatible with Python 3.10+.
+- Write a concise README covering installation, direct-script and installed-command examples, text and JSON output examples, exit codes, SHA-256/size-prefilter behavior, symlink and `.git` handling, and the guarantee that the command never modifies or deletes files.
+- Add `--version` and useful argparse help text without changing the positional-root / `--format {text,json}` interface from the MVP.
+
+**Verification:**
+
+```sh
+python3 -m venv /tmp/duplicate-file-report-venv
+/tmp/duplicate-file-report-venv/bin/pip install .
+/tmp/duplicate-file-report-venv/bin/duplicate-file-report --version
+/tmp/duplicate-file-report-venv/bin/duplicate-file-report --help
+```
+
+Then create a temporary fixture containing one duplicate pair, run both text and JSON modes through the installed command, and confirm they report the pair and exit `1`.
+
+## 3. Add automated quality gates
+
+**Files:** `.github/workflows/test.yml`, `.gitignore`
+
+- Add a GitHub Actions workflow that runs the unittest suite and build/install smoke test on Python 3.10, 3.11, 3.12, and 3.13.
+- Ignore Python caches, virtual environments, coverage output, and package build artifacts so local verification does not dirty the repository.
+- Run the same test and packaging checks locally before committing; inspect `git status` to ensure generated files are ignored and only intentional source files remain.
+
+**Verification:**
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m pip wheel --no-deps --wheel-dir /tmp/duplicate-file-report-dist .
+git status --short
+```
