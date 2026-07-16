@@ -69,3 +69,8 @@ git status --short
 
 - Add the MIT license text referenced by package metadata and include it as the distribution license file.
 - Rebuild the wheel and inspect its contents to verify the license ships with the package.
+
+## [x] 7. Exercise installed report behavior in CI (completed)
+
+- Extend the package smoke test to create a duplicate fixture and assert both installed text and JSON commands report it and return `1`.
+- Re-run the same installed-command fixture check locally.

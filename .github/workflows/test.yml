@@ -18,8 +18,23 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run tests
         run: python -m unittest discover -s tests -v
-      - name: Build and install package
+      - name: Build, install, and smoke-test package
         run: |
           python -m pip wheel --no-deps --wheel-dir dist .
           python -m pip install .
           duplicate-file-report --version
+          fixture=$(mktemp -d)
+          trap 'rm -rf "$fixture"' EXIT
+          printf 'same payload\n' > "$fixture/first"
+          cp "$fixture/first" "$fixture/second"
+          set +e
+          duplicate-file-report "$fixture" > "$fixture/report.txt"
+          text_status=$?
+          duplicate-file-report "$fixture" --format json > "$fixture/report.json"
+          json_status=$?
+          set -e
+          test "$text_status" -eq 1
+          test "$json_status" -eq 1
+          grep -F "$fixture/first" "$fixture/report.txt"
+          grep -F "$fixture/second" "$fixture/report.txt"
+          python -c 'import json, sys; report = json.load(open(sys.argv[1])); assert len(report["duplicates"]) == 1; assert len(report["duplicates"][0]["paths"]) == 2' "$fixture/report.json"
