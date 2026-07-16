@@ -1,0 +1,122 @@
+import contextlib
+import hashlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import duplicate_file_report as report
+
+
+class DuplicateFileReportTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary_directory.name)
+
+    def tearDown(self):
+        self.temporary_directory.cleanup()
+
+    def write(self, relative_path, content):
+        path = self.root / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        return path
+
+    def invoke(self, *arguments):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            status = report.main([str(self.root), *arguments], stderr=stderr)
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_distinct_files_have_no_report(self):
+        self.write("one", b"first")
+        self.write("two", b"second")
+        status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stdout, stderr), (0, "", ""))
+
+    def test_duplicate_and_empty_files(self):
+        self.write("z/pair-b", b"same")
+        self.write("a/pair-a", b"same")
+        self.write("empty-a", b"")
+        self.write("empty-b", b"")
+        status, stdout, stderr = self.invoke()
+        self.assertEqual(status, 1)
+        self.assertEqual(stderr, "")
+        empty_hash = hashlib.sha256(b"").hexdigest()
+        same_hash = hashlib.sha256(b"same").hexdigest()
+        self.assertEqual(
+            stdout,
+            f"{same_hash}\n  {self.root / 'a/pair-a'}\n  {self.root / 'z/pair-b'}\n\n"
+            f"{empty_hash}\n  {self.root / 'empty-a'}\n  {self.root / 'empty-b'}\n",
+        )
+
+    def test_multiple_groups_and_json_are_deterministic(self):
+        self.write("b-2", b"bravo")
+        self.write("b-1", b"bravo")
+        self.write("a-2", b"alpha")
+        self.write("a-1", b"alpha")
+        first = self.invoke("--format", "json")
+        second = self.invoke("--format", "json")
+        self.assertEqual(first, second)
+        status, stdout, stderr = first
+        self.assertEqual((status, stderr), (1, ""))
+        parsed = json.loads(stdout)
+        self.assertEqual([group["paths"][0] for group in parsed["duplicates"]], [str(self.root / "a-1"), str(self.root / "b-1")])
+
+    def test_nested_dot_git_is_excluded_but_similar_names_are_scanned(self):
+        self.write("project/.git/one", b"hidden")
+        self.write("project/.git/two", b"hidden")
+        self.write("project/keep.git/one", b"visible")
+        self.write("project/keep.git/two", b"visible")
+        status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stderr), (1, ""))
+        self.assertIn("keep.git", stdout)
+        self.assertNotIn("/.git/", stdout)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symlinks unavailable")
+    def test_symlinks_are_excluded(self):
+        target = self.write("target", b"same")
+        self.write("real-copy", b"same")
+        os.symlink(target, self.root / "link")
+        status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stderr), (1, ""))
+        self.assertNotIn("link", stdout)
+
+    def test_invalid_and_missing_roots_return_two(self):
+        file_path = self.write("file", b"x")
+        for root in (self.root / "missing", file_path):
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()):
+                status = report.main([str(root)], stderr=stderr)
+            self.assertEqual(status, 2)
+            self.assertIn("error:", stderr.getvalue())
+
+    def test_scan_failure_is_reported_and_returns_two(self):
+        with mock.patch.object(report.os, "scandir", side_effect=PermissionError("denied")):
+            status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stdout), (2, ""))
+        self.assertIn("cannot scan", stderr)
+
+    def test_unique_sizes_are_not_hashed(self):
+        self.write("one", b"1")
+        self.write("two", b"22")
+        with mock.patch.object(report, "hash_file", wraps=report.hash_file) as hasher:
+            status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stdout, stderr), (0, "", ""))
+        hasher.assert_not_called()
+
+    def test_exit_status_two_wins_over_duplicate_result(self):
+        self.write("one", b"same")
+        self.write("two", b"same")
+        with mock.patch.object(report, "hash_file", return_value=(None, "cannot read broken: denied")):
+            status, stdout, stderr = self.invoke()
+        self.assertEqual((status, stdout), (2, ""))
+        self.assertIn("cannot read broken", stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,7 @@
 
 The repository currently contains a 13-line proof of concept with no tests or usage contract. It reads every file fully into memory, hashes files that cannot possibly match, follows file symlinks, and lets filesystem errors escape as tracebacks. Keep the tool deliberately read-only, but make its results trustworthy and make it installable.
 
-## 1. Harden and optimize the scanner (highest priority)
+## [x] 1. Harden and optimize the scanner (completed)
 
 **Files:** `duplicate_file_report.py`, `tests/test_duplicate_file_report.py`
 
