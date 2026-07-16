@@ -64,3 +64,8 @@ git status --short
 
 - Open each directory by descriptor with `O_DIRECTORY | O_NOFOLLOW` where available before enumerating it, so a queued directory that becomes a symlink is reported rather than traversed.
 - Cover a directory replaced by a symlink to an outside tree, then rerun tests and wheel build.
+
+## [x] 6. Make the declared package license real (completed)
+
+- Add the MIT license text referenced by package metadata and include it as the distribution license file.
+- Rebuild the wheel and inspect its contents to verify the license ships with the package.
