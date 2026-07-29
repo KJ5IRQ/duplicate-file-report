@@ -7,7 +7,7 @@ name = "duplicate-file-report"
 version = "0.1.0"
 description = "A read-only, SHA-256 duplicate-file finder"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {file = "LICENSE"}
 authors = [{name = "duplicate-file-report contributors"}]
 classifiers = [

@@ -4,7 +4,7 @@ A small, dependency-free command that identifies duplicate regular files below a
 
 ## Install
 
-Requires Python 3.10 or later.
+Requires Python 3.11 or later.
 
 ```sh
 python3 -m pip install .
